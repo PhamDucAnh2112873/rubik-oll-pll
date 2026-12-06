@@ -1,0 +1,1820 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rubik OLL &amp; PLL Studio — Học công thức với mô phỏng 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #0b1120;
+      color: #f1f5f9;
+      margin: 0;
+      overflow-x: hidden;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    #cube-canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      cursor: grab;
+      touch-action: none;
+    }
+    #cube-canvas-container canvas:active {
+      cursor: grabbing;
+    }
+    .move-chip {
+      transition: all 0.16s ease;
+    }
+    .move-chip.active {
+      background-color: #facc15;
+      color: #0f172a;
+      transform: translateY(-2px) scale(1.06);
+      box-shadow: 0 4px 14px rgba(250, 204, 21, 0.35);
+      border-color: #fde047;
+    }
+    .move-chip.done {
+      background-color: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+    .case-card {
+      transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .case-card:hover {
+      transform: translateY(-2px);
+      border-color: #475569;
+    }
+    .case-card.selected {
+      border-color: #facc15;
+      background-color: rgba(250, 204, 21, 0.08);
+      box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35);
+    }
+    .toast-enter {
+      animation: toastSlide 0.25s ease forwards;
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translate(-50%, 14px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#0b1120] text-slate-100">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/90 bg-[#0b1120]/95 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Logo -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center shadow-inner shrink-0">
+          <svg viewBox="0 0 24 24" class="w-6 h-6" aria-hidden="true">
+            <rect x="2" y="2" width="6" height="6" rx="1.2" fill="#facc15"/>
+            <rect x="9" y="2" width="6" height="6" rx="1.2" fill="#22c55e"/>
+            <rect x="16" y="2" width="6" height="6" rx="1.2" fill="#facc15"/>
+            <rect x="2" y="9" width="6" height="6" rx="1.2" fill="#ef4444"/>
+            <rect x="9" y="9" width="6" height="6" rx="1.2" fill="#facc15"/>
+            <rect x="16" y="9" width="6" height="6" rx="1.2" fill="#3b82f6"/>
+            <rect x="2" y="16" width="6" height="6" rx="1.2" fill="#f97316"/>
+            <rect x="9" y="16" width="6" height="6" rx="1.2" fill="#f8fafc"/>
+            <rect x="16" y="16" width="6" height="6" rx="1.2" fill="#facc15"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white leading-tight">Rubik OLL &amp; PLL Studio</h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Học công thức CFOP trực quan với khối 3D</p>
+        </div>
+      </div>
+
+      <!-- Main Navigation Tabs -->
+      <nav class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800" aria-label="Chế độ học">
+        <button id="tab-oll" data-tab="oll" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors bg-amber-400 text-slate-950">
+          OLL <span class="opacity-75 text-[11px] ml-0.5">(20)</span>
+        </button>
+        <button id="tab-pll" data-tab="pll" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors text-slate-300 hover:text-white">
+          PLL <span class="opacity-75 text-[11px] ml-0.5">(21)</span>
+        </button>
+        <button id="tab-notation" data-tab="notation" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors text-slate-300 hover:text-white">
+          Ký hiệu 3D
+        </button>
+        <button id="tab-custom" data-tab="custom" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors text-slate-300 hover:text-white">
+          Tự nhập
+        </button>
+      </nav>
+
+      <!-- Progress & Audio Controls -->
+      <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span class="text-xs text-slate-300 font-medium">Thuộc: <strong id="mastered-count" class="text-white">0/41</strong></span>
+        </div>
+        <button id="btn-sound" title="Bật/Tắt âm thanh xoay" class="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 transition-colors" aria-label="Bật hoặc tắt âm thanh">
+          <svg id="icon-sound-on" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="icon-sound-off" class="w-4 h-4 hidden text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- LEFT: 3D Cube Visualizer + Stepper + Guide -->
+    <section class="lg:col-span-7 flex flex-col gap-3.5">
+
+      <!-- 3D Viewport Card -->
+      <div class="relative rounded-2xl border border-slate-800 bg-gradient-to-b from-slate-900 via-[#111a2e] to-slate-950 overflow-hidden shadow-xl">
+        <!-- Top Overlay Bar -->
+        <div class="absolute top-3 left-3 right-3 z-10 flex items-start justify-between gap-2 pointer-events-none">
+          <div class="pointer-events-auto flex flex-col gap-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="stage-badge" class="px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/30">2-Look OLL</span>
+              <span id="stage-step-counter" class="px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-slate-900/80 text-slate-300 border border-slate-700/80">Bước 0 / 7</span>
+            </div>
+            <h2 id="stage-title" class="text-base sm:text-lg font-bold text-white drop-shadow">OLL 27 — Sune</h2>
+          </div>
+
+          <div class="pointer-events-auto flex items-center gap-1.5 flex-wrap justify-end">
+            <button id="btn-oll-mask" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900/85 hover:bg-slate-800 text-amber-300 border border-amber-400/35 transition-colors" title="Ẩn màu bên tầng trên để dễ nhìn mặt vàng OLL">
+              Chế độ OLL: Bật
+            </button>
+            <button id="btn-cam-top" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900/85 hover:bg-slate-800 text-slate-200 border border-slate-700 transition-colors" title="Nhìn từ trên xuống">
+              Nhìn trên
+            </button>
+            <button id="btn-cam-reset" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900/85 hover:bg-slate-800 text-slate-200 border border-slate-700 transition-colors" title="Đặt lại góc nhìn chuẩn">
+              Góc chuẩn
+            </button>
+          </div>
+        </div>
+
+        <!-- Three.js Canvas Container -->
+        <div id="cube-canvas-container" class="w-full h-[310px] sm:h-[380px] relative select-none"></div>
+
+        <!-- Bottom Overlay Hint & Status -->
+        <div class="absolute bottom-2.5 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none">
+          <span class="text-[11px] text-slate-400 bg-slate-950/70 px-2.5 py-1 rounded-lg border border-slate-800/80">
+            Kéo để xoay góc nhìn • <span class="hidden sm:inline">Space: Phát/Dừng • ← →: Từng bước</span>
+          </span>
+          <span id="stage-status-pill" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-900/90 text-slate-300 border border-slate-700/80">
+            Sẵn sàng
+          </span>
+        </div>
+      </div>
+
+      <!-- Algorithm Chips & Playback Controls Card -->
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/85 p-3.5 sm:p-4 flex flex-col gap-3.5 shadow-lg">
+        <!-- Move Chips -->
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Công thức (bấm từng bước để nhảy tới)</span>
+            <button id="btn-copy-alg" class="text-xs font-medium text-sky-400 hover:text-sky-300 flex items-center gap-1 transition-colors">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              Sao chép
+            </button>
+          </div>
+          <div id="alg-chips-container" class="flex flex-wrap items-center gap-1.5 min-h-[40px] p-2.5 rounded-xl bg-slate-950/90 border border-slate-800">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Live Vietnamese Move Explanation -->
+        <div class="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800/90">
+          <span id="current-move-badge" class="font-mono font-bold text-sm px-2 py-0.5 rounded-md bg-amber-400/15 text-amber-300 border border-amber-400/30 min-w-[36px] text-center">—</span>
+          <p id="current-move-desc" class="text-xs sm:text-sm text-slate-300 leading-snug">Bấm <strong>Phát</strong> hoặc nút <strong>Bước tiếp</strong> để xem chuyển động từng nước xoay.</p>
+        </div>
+
+        <!-- Playback Buttons + Speed -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div class="flex items-center gap-1.5">
+            <button id="btn-reset-case" title="Về trạng thái ban đầu (R)" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors" aria-label="Về trạng thái ban đầu">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"></polygon><line x1="5" y1="19" x2="5" y2="5"></line></svg>
+            </button>
+            <button id="btn-step-prev" title="Lùi 1 bước (Mũi tên trái)" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors" aria-label="Lùi một bước">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <button id="btn-play-pause" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm flex items-center gap-2 shadow-md shadow-amber-500/20 transition-colors">
+              <svg id="icon-play" class="w-4 h-4 fill-current" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              <svg id="icon-pause" class="w-4 h-4 fill-current hidden" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+              <span id="play-label">Phát</span>
+            </button>
+            <button id="btn-step-next" title="Tiến 1 bước (Mũi tên phải)" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors" aria-label="Tiến một bước">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
+            <button id="btn-loop" title="Lặp lại tự động" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 transition-colors" aria-label="Bật tắt lặp lại">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+            </button>
+          </div>
+
+          <!-- Speed Control -->
+          <div class="flex items-center gap-2.5 bg-slate-950/70 px-3 py-1.5 rounded-xl border border-slate-800">
+            <label for="speed-slider" class="text-xs text-slate-400 font-medium whitespace-nowrap">Tốc độ</label>
+            <input id="speed-slider" type="range" min="0.3" max="2.4" step="0.1" value="1.0" class="w-24 sm:w-28 accent-amber-400 cursor-pointer" />
+            <span id="speed-label" class="font-mono text-xs font-bold text-amber-300 w-9 text-right">1.0x</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Case Details & Tips Card -->
+      <div id="case-detail-card" class="rounded-2xl border border-slate-800 bg-slate-900/85 p-3.5 sm:p-4 flex flex-col sm:flex-row items-start gap-4">
+        <div class="flex items-center gap-3.5 shrink-0">
+          <div id="detail-svg-box" class="w-20 h-20 rounded-xl bg-slate-950 border border-slate-800 p-1.5 flex items-center justify-center">
+            <!-- 2D Top-View Pattern SVG -->
+          </div>
+          <div class="sm:hidden flex flex-col gap-1.5">
+            <button id="btn-mastered-mobile" class="btn-mastered-toggle px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors">
+              Đánh dấu đã thuộc
+            </button>
+          </div>
+        </div>
+        <div class="flex-1 min-w-0 flex flex-col gap-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white">Cách nhận biết &amp; Mẹo nhớ</h3>
+              <p id="detail-recognition" class="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed"></p>
+            </div>
+            <button id="btn-mastered-desktop" class="btn-mastered-toggle hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors shrink-0">
+              Đánh dấu đã thuộc
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <span class="text-[11px] font-semibold text-slate-400">Tách cụm (Triggers):</span>
+            <span id="detail-triggers" class="font-mono text-xs text-sky-300 bg-sky-500/10 border border-sky-500/25 px-2 py-0.5 rounded-md"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Sidebar Panel (Library / Notation / Custom) -->
+    <aside class="lg:col-span-5 flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/85 p-3.5 sm:p-4 shadow-lg">
+
+      <!-- PANEL 1: OLL & PLL Library -->
+      <div id="panel-library" class="flex flex-col gap-3">
+        <!-- Search + Filters -->
+        <div class="flex flex-col gap-2.5">
+          <div class="relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input id="search-input" type="text" placeholder="Tìm tên (VD: Sune, T Perm, 2-Look...)" class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400/70" />
+          </div>
+          <div id="filter-pills" class="flex flex-wrap gap-1.5">
+            <!-- Populated dynamically for OLL / PLL -->
+          </div>
+        </div>
+
+        <!-- Learning Tip Banner -->
+        <div id="library-banner" class="px-3 py-2 rounded-xl bg-amber-400/10 border border-amber-400/25 text-xs text-amber-200 leading-relaxed">
+          <strong>Lộ trình khuyên dùng:</strong> Học trước nhóm <strong>2-Look OLL (10 công thức)</strong> để giải mặt vàng trong 2 bước, sau đó mở rộng dần sang Full OLL.
+        </div>
+
+        <!-- Case Grid -->
+        <div id="case-grid" class="grid grid-cols-2 gap-2.5 max-h-[560px] overflow-y-auto pr-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- PANEL 2: Interactive 3D Notation Guide -->
+      <div id="panel-notation" class="hidden flex-col gap-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white">Ký hiệu xoay Rubik 3D</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Bấm vào bất kỳ ký hiệu nào để xem khối 3D xoay trực tiếp.</p>
+          </div>
+          <button id="btn-notation-reset" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white border border-slate-700 transition-colors shrink-0">
+            Reset khối
+          </button>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300 space-y-1 leading-relaxed">
+          <div><strong class="text-amber-300">Chữ in hoa (R, U, F...):</strong> Xoay mặt đó 90° <strong>cùng chiều kim đồng hồ</strong> (khi nhìn trực diện vào mặt đó).</div>
+          <div><strong class="text-amber-300">Dấu phẩy (R', U'...):</strong> Xoay 90° <strong>ngược chiều kim đồng hồ</strong>.</div>
+          <div><strong class="text-amber-300">Số 2 (R2, U2...):</strong> Xoay 180° (2 lần 90°).</div>
+          <div><strong class="text-amber-300">Chữ thường (r, f, u...):</strong> Xoay <strong>2 lớp</strong> cùng lúc (lớp ngoài + lớp giữa).</div>
+        </div>
+
+        <div id="notation-groups" class="flex flex-col gap-3 max-h-[470px] overflow-y-auto pr-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- PANEL 3: Custom Algorithm Tester -->
+      <div id="panel-custom" class="hidden flex-col gap-3.5">
+        <div>
+          <h3 class="text-sm font-bold text-white">Thử công thức tự nhập</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Nhập chuỗi ký hiệu chuẩn WCA (hỗ trợ ngoặc đơn, rộng r/f/u, giữa M/E/S, xoay khối x/y/z).</p>
+        </div>
+
+        <textarea id="custom-alg-input" rows="3" placeholder="VD: (R U R' U') (R' F R2 U' R' U' R U R' F')" class="w-full p-3 rounded-xl bg-slate-950 border border-slate-800 font-mono text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400/70 resize-none">(R U R' U') (R' F R F')</textarea>
+
+        <div class="flex flex-col gap-2">
+          <span class="text-xs font-semibold text-slate-400">Trạng thái khối ban đầu:</span>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer text-xs text-slate-200">
+              <input type="radio" name="custom-start" value="inverse" checked class="accent-amber-400" />
+              <span>Setup ngược (chạy ra giải xong)</span>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer text-xs text-slate-200">
+              <input type="radio" name="custom-start" value="solved" class="accent-amber-400" />
+              <span>Từ khối đã giải sẵn</span>
+            </label>
+          </div>
+        </div>
+
+        <button id="btn-run-custom" class="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition-colors">
+          Nạp &amp; Chạy minh họa 3D
+        </button>
+
+        <div class="pt-2 border-t border-slate-800">
+          <span class="text-xs font-semibold text-slate-400 block mb-2">Cụm ngón tay (Triggers) hay dùng để tập nhanh:</span>
+          <div class="flex flex-col gap-2">
+            <button data-preset="(R U R' U')" class="custom-preset text-left p-2.5 rounded-xl bg-slate-950 hover:bg-slate-800/80 border border-slate-800 transition-colors">
+              <div class="text-xs font-bold text-amber-300">Sexy Move (Cụm phổ biến nhất)</div>
+              <div class="font-mono text-xs text-slate-300 mt-0.5">R U R' U'</div>
+            </button>
+            <button data-preset="(R' F R F')" class="custom-preset text-left p-2.5 rounded-xl bg-slate-950 hover:bg-slate-800/80 border border-slate-800 transition-colors">
+              <div class="text-xs font-bold text-amber-300">Sledgehammer (Đóng búa)</div>
+              <div class="font-mono text-xs text-slate-300 mt-0.5">R' F R F'</div>
+            </button>
+            <button data-preset="(R U R' U') (R U R' U') (R U R' U') (R U R' U') (R U R' U') (R U R' U')" class="custom-preset text-left p-2.5 rounded-xl bg-slate-950 hover:bg-slate-800/80 border border-slate-800 transition-colors">
+              <div class="text-xs font-bold text-amber-300">6× Sexy Move (Quay về trạng thái ban đầu)</div>
+              <div class="font-mono text-xs text-slate-300 mt-0.5">(R U R' U') × 6</div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- Toast Container -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl bg-slate-800 text-white text-xs sm:text-sm font-medium border border-slate-600 shadow-2xl"></div>
+
+  <script>
+    /* =========================================================================
+       1. DATA: VERIFIED OLL (20) & FULL PLL (21) ALGORITHMS
+       ========================================================================= */
+    const OLL_CASES = [
+      // --- 2-LOOK OLL: Edge Orientation (3 cases) ---
+      {
+        id: 'oll-45', code: 'OLL 45', name: 'Thanh ngang (Line)', type: 'oll', twoLook: true, group: '2-Look: Tạo dấu cộng',
+        alg: "F (R U R' U') F'",
+        triggers: "F + Sexy Move + F'",
+        recognition: "Có 1 thanh ngang 3 ô vàng ở giữa mặt trên. Đặt thanh ngang nằm ngang (trái sang phải) rồi xoay F + Sexy Move + F'."
+      },
+      {
+        id: 'oll-44', code: 'OLL 44', name: 'Chữ L nhỏ (L-Shape)', type: 'oll', twoLook: true, group: '2-Look: Tạo dấu cộng',
+        alg: "f (R U R' U') f'",
+        triggers: "f (2 lớp) + Sexy Move + f'",
+        recognition: "Có góc chữ L màu vàng ở mặt trên. Đặt chữ L ở góc dưới-phải (vị trí 6h và 3h) rồi xoay 2 lớp trước f + Sexy Move + f'."
+      },
+      {
+        id: 'oll-2', code: 'OLL 2', name: 'Chấm giữa (Dot)', type: 'oll', twoLook: true, group: '2-Look: Tạo dấu cộng',
+        alg: "F (R U R' U') F' f (R U R' U') f'",
+        triggers: "Thanh ngang + Chữ L nhỏ",
+        recognition: "Chỉ có duy nhất tâm vàng ở mặt trên, không có cạnh nào lật đúng. Ghép liền 2 công thức Thanh ngang và Chữ L nhỏ."
+      },
+      // --- 2-LOOK OLL: Corner Orientation / OCLL (7 cases) ---
+      {
+        id: 'oll-27', code: 'OLL 27', name: 'Sune (Con cá phải)', type: 'oll', twoLook: true, group: '2-Look: Lật góc (OCLL)',
+        alg: "R U R' U R U2 R'",
+        triggers: "(R U R' U) (R U2 R')",
+        recognition: "Có dấu cộng + đúng 1 góc vàng ở dưới-trái, và ô vàng ở góc dưới-phải hướng về phía trước (mặt F)."
+      },
+      {
+        id: 'oll-26', code: 'OLL 26', name: 'Antisune (Con cá trái)', type: 'oll', twoLook: true, group: '2-Look: Lật góc (OCLL)',
+        alg: "R U2 R' U' R U' R'",
+        triggers: "(R U2 R') (U' R U' R')",
+        recognition: "Có dấu cộng + đúng 1 góc vàng ở trên-phải, và ô vàng góc dưới-phải hướng sang phải (mặt R). Là chiều ngược của Sune."
+      },
+      {
+        id: 'oll-21', code: 'OLL 21', name: 'Chữ H (Double Headlights)', type: 'oll', twoLook: true, group: '2-Look: Lật góc (OCLL)',
+        alg: "R U2 R' U' R U R' U' R U' R'",
+        triggers: "R U2 R' U' (R U R' U') R U' R'",
+        recognition: "Chỉ có dấu cộng vàng, 2 cặp 'đèn pha' vàng chiếu thẳng ra trước (mặt F) và ra sau (mặt B)."
+      },
+      {
+        id: 'oll-22', code: 'OLL 22', name: 'Pi (Xe tăng lệch)', type: 'oll', twoLook: true, group: '2-Look: Lật góc (OCLL)',
+        alg: "R U2 R2 U' R2 U' R2 U2 R",
+        triggers: "R U2 (R2 U' R2 U' R2) U2 R",
+        recognition: "Chỉ có dấu cộng vàng, 1 cặp đèn pha hướng sang trái (mặt L), 2 góc bên phải hướng ngược nhau (trước & sau)."
+      },
+      {
+        id: 'oll-23', code: 'OLL 23', name: 'Headlights (Đèn pha)', type: 'oll', twoLook: true, group: '2-Look: Lật góc (OCLL)',
+        alg: "R2 D' R U2 R' D R U2 R",
+        triggers: "(R2 D' R U2 R') (D R U2 R)",
+        recognition: "Mặt trên vàng hết 2 hàng sau, chỉ còn 2 góc phía trước chưa lật và cả 2 ô vàng chiếu thẳng về mặt trước (F)."
+      },
+      {
+        id: 'oll-24', code: 'OLL 24', name: 'Chameleon (Tắc kè)', type: 'oll', twoLook: true, group: '2-Look: Lật góc (OCLL)',
+        alg: "r U R' U' r' F R F'",
+        triggers: "(r U R' U') (r' F R F')",
+        recognition: "2 góc bên phải đã vàng, 2 góc bên trái chưa lật với 2 ô vàng hướng về trước (F) và sau (B). Rất dễ bấm vì giống Sexy + Sledge."
+      },
+      {
+        id: 'oll-25', code: 'OLL 25', name: 'Bowtie (Nơ bướm)', type: 'oll', twoLook: true, group: '2-Look: Lật góc (OCLL)',
+        alg: "F' r U R' U' r' F R",
+        triggers: "F' (r U R' U') r' F R",
+        recognition: "2 góc đối chéo đã vàng tạo hình nơ bướm. Đặt góc chưa lật có mặt vàng hướng về trước ở vị trí dưới-trái."
+      },
+      // --- FULL OLL MỞ RỘNG PHỔ BIẾN (10 cases) ---
+      {
+        id: 'oll-33', code: 'OLL 33', name: 'Chữ T góc (T-Shape)', type: 'oll', twoLook: false, group: 'Full OLL phổ biến',
+        alg: "(R U R' U') (R' F R F')",
+        triggers: "Sexy Move + Sledgehammer",
+        recognition: "Hình chữ T nằm ngang gồm thanh giữa và 2 góc bên phải; 2 góc bên trái hướng ra trước và sau. Công thức cực nhanh!"
+      },
+      {
+        id: 'oll-37', code: 'OLL 37', name: 'Cá nhỏ (Mounted Fish)', type: 'oll', twoLook: false, group: 'Full OLL phổ biến',
+        alg: "F R' F' R U R U' R'",
+        triggers: "Hedgeslammer + Inverse Sexy",
+        recognition: "Hình con cá (khối 2×2 ở góc trên-trái + 1 góc chéo dưới-phải). Là đảo ngược của OLL 33."
+      },
+      {
+        id: 'oll-31', code: 'OLL 31', name: 'Chữ P phải', type: 'oll', twoLook: false, group: 'Full OLL phổ biến',
+        alg: "R' U' F U R U' R' F' R",
+        triggers: "R' U' F (U R U' R') F' R",
+        recognition: "Khối 2×3 chữ P nằm bên phải, có 1 cặp đèn pha vàng ở mặt trái (L)."
+      },
+      {
+        id: 'oll-32', code: 'OLL 32', name: 'Chữ P ngược', type: 'oll', twoLook: false, group: 'Full OLL phổ biến',
+        alg: "S R U R' U' R' F R f'",
+        triggers: "S (R U R' U') R' F R f'",
+        recognition: "Khối chữ P đối xứng nằm bên trái, có cặp đèn pha ở mặt phải (R)."
+      },
+      {
+        id: 'oll-5', code: 'OLL 5', name: 'Vuông phải (Right Square)', type: 'oll', twoLook: false, group: 'Full OLL phổ biến',
+        alg: "r' U2 R U R' U r",
+        triggers: "r' U2 (R U R' U) r",
+        recognition: "Có đúng 1 khối vuông 2×2 màu vàng ở góc dưới-phải (hoặc trên-phải tùy góc đặt), rất ngắn chỉ 7 nước."
+      },
+      {
+        id: 'oll-6', code: 'OLL 6', name: 'Vuông trái (Left Square)', type: 'oll', twoLook: false, group: 'Full OLL phổ biến',
+        alg: "r U2 R' U' R U' r'",
+        triggers: "r U2 (R' U' R U') r'",
+        recognition: "Đối xứng của OLL 5: khối vuông 2×2 màu vàng ở góc trên-phải, xoay wide r ngược lại."
+      },
+      {
+        id: 'oll-7', code: 'OLL 7', name: 'Tia chớp rộng (Wide Sune)', type: 'oll', twoLook: false, group: 'Full OLL phổ biến',
+        alg: "r U R' U R U2 r'",
+        triggers: "Sune nhưng 2 nước đầu/cuối xoay 2 lớp (r)",
+        recognition: "Hình tia chớp 5 ô vàng. Dễ nhớ nhất Full OLL vì y hệt Sune, chỉ đổi R đầu và R' cuối thành r và r'!"
+      },
+      {
+        id: 'oll-8', code: 'OLL 8', name: 'Tia chớp ngược', type: 'oll', twoLook: false, group: 'Full OLL phổ biến',
+        alg: "r' U' R U' R' U2 r",
+        triggers: "Lefty Wide Sune",
+        recognition: "Hình tia chớp đối xứng của OLL 7, dùng r' ở đầu và r ở cuối."
+      },
+      {
+        id: 'oll-28', code: 'OLL 28', name: 'Mũi tên (Stealth)', type: 'oll', twoLook: false, group: 'Full OLL phổ biến',
+        alg: "r U R' U' M U R U' R'",
+        triggers: "(r U R' U') M (U R U' R')",
+        recognition: "Tất cả 4 góc đều vàng, chỉ thiếu đúng 2 cạnh kề nhau (trước & phải). Dễ nhớ nhờ lớp giữa M."
+      },
+      {
+        id: 'oll-57', code: 'OLL 57', name: 'Chữ H cạnh (Mummy)', type: 'oll', twoLook: false, group: 'Full OLL phổ biến',
+        alg: "R U R' U' M' U R U' r'",
+        triggers: "(R U R' U') M' (U R U' r')",
+        recognition: "Tất cả 4 góc đều vàng, chỉ thiếu 2 cạnh đối diện (trước & sau) tạo thành hình chữ H."
+      }
+    ];
+
+    const PLL_CASES = [
+      // --- 2-LOOK PLL (6 core cases: T, Y, Ua, Ub, H, Z) ---
+      {
+        id: 'pll-ua', code: 'Ua Perm', name: 'Hoán đổi 3 cạnh (Ngược chiều)', type: 'pll', twoLook: true, group: '2-Look: Hoán đổi cạnh',
+        alg: "R U' R U R U R U' R' U' R2",
+        triggers: "(R U' R U) (R U R U') R' U' R2",
+        recognition: "1 mặt đã giải trọn vẹn (đặt ra sau B). 3 cạnh còn lại chạy ngược chiều kim đồng hồ."
+      },
+      {
+        id: 'pll-ub', code: 'Ub Perm', name: 'Hoán đổi 3 cạnh (Cùng chiều)', type: 'pll', twoLook: true, group: '2-Look: Hoán đổi cạnh',
+        alg: "R2 U R U R' U' R' U' R' U R'",
+        triggers: "R2 U (R U R' U') R' U' (R' U R')",
+        recognition: "1 mặt đã giải trọn vẹn (đặt ra sau B). 3 cạnh còn lại chạy cùng chiều kim đồng hồ."
+      },
+      {
+        id: 'pll-h', code: 'H Perm', name: 'Đổi chéo 2 cặp cạnh đối', type: 'pll', twoLook: true, group: '2-Look: Hoán đổi cạnh',
+        alg: "M2 U M2 U2 M2 U M2",
+        triggers: "M2 U M2 U2 M2 U M2",
+        recognition: "4 góc đã đúng, 4 cạnh bị đổi đối diện nhau (trước↔sau, trái↔phải). Công thức dễ bấm và nhanh nhất PLL!"
+      },
+      {
+        id: 'pll-z', code: 'Z Perm', name: 'Đổi 2 cặp cạnh kề', type: 'pll', twoLook: true, group: '2-Look: Hoán đổi cạnh',
+        alg: "M' U M2 U M2 U M' U2 M2",
+        triggers: "M' U M2 U M2 U M' U2 M2",
+        recognition: "4 góc đã đúng, 2 cặp cạnh kề nhau đổi chỗ (trước↔phải và sau↔trái)."
+      },
+      {
+        id: 'pll-t', code: 'T Perm', name: 'Chữ T (Đổi 2 góc kề)', type: 'pll', twoLook: true, group: '2-Look: Hoán đổi góc',
+        alg: "R U R' U' R' F R2 U' R' U' R U R' F'",
+        triggers: "(R U R' U') R' F R2 U' R' U' (R U R' F')",
+        recognition: "Có 1 cặp đèn pha bên trái (L) và 2 thanh 2 ô ở trước-sau. Rất quan trọng cho 2-Look PLL để sửa 2 góc kề!"
+      },
+      {
+        id: 'pll-y', code: 'Y Perm', name: 'Chữ Y (Đổi 2 góc chéo)', type: 'pll', twoLook: true, group: '2-Look: Hoán đổi góc',
+        alg: "F R U' R' U' R U R' F' R U R' U' R' F R F'",
+        triggers: "F (R U' R' U' R U R' F') + Sexy + Sledge",
+        recognition: "Không có đèn pha nào, có 2 khối 2 ô nằm kề nhau tạo thành góc ở trên-trái. Dùng cho 2-Look PLL khi đổi góc chéo!"
+      },
+      // --- FULL PLL: CORNERS ONLY ---
+      {
+        id: 'pll-aa', code: 'Aa Perm', name: 'Hoán đổi 3 góc (Aa)', type: 'pll', twoLook: false, group: 'Hoán đổi góc',
+        alg: "x R' U R' D2 R U' R' D2 R2 x'",
+        triggers: "x (R' U R') D2 (R U' R') D2 R2 x'",
+        recognition: "Có 1 khối 2×2 đúng ở góc sau-trái và cặp đèn pha ở mặt sau (B)."
+      },
+      {
+        id: 'pll-ab', code: 'Ab Perm', name: 'Hoán đổi 3 góc (Ab)', type: 'pll', twoLook: false, group: 'Hoán đổi góc',
+        alg: "x R2 D2 R U R' D2 R U' R x'",
+        triggers: "x R2 D2 (R U R') D2 (R U' R) x'",
+        recognition: "Đảo ngược của Aa: có 1 khối 2×2 đúng ở góc trước-trái và đèn pha ở mặt phải (R)."
+      },
+      {
+        id: 'pll-e', code: 'E Perm', name: 'Đổi 2 cặp góc đối (E)', type: 'pll', twoLook: false, group: 'Hoán đổi góc',
+        alg: "x' R U' R' D R U R' D' R U R' D R U' R' D' x",
+        triggers: "x' (R U' R' D) (R U R' D') (R U R' D) (R U' R' D') x",
+        recognition: "Không có đèn pha và không có thanh 2 ô nào; 4 cạnh đã đúng vị trí, 2 cặp góc trái/phải đổi nhau."
+      },
+      // --- FULL PLL: ADJACENT CORNER SWAP ---
+      {
+        id: 'pll-jb', code: 'Jb Perm', name: 'Chữ J phải (Jb)', type: 'pll', twoLook: false, group: 'Hoán đổi kề (Full)',
+        alg: "R U R' F' R U R' U' R' F R2 U' R' U'",
+        triggers: "(R U R' F') (R U R' U') R' F R2 U' R' U'",
+        recognition: "Có 1 thanh dài 3 ô ở mặt trái (L), góc trước-phải và sau-phải đổi cùng 2 cạnh kề. Một trong các PLL nhanh nhất!"
+      },
+      {
+        id: 'pll-ja', code: 'Ja Perm', name: 'Chữ J trái (Ja)', type: 'pll', twoLook: false, group: 'Hoán đổi kề (Full)',
+        alg: "x R2 F R F' R U2 r' U r U2 x'",
+        triggers: "x R2 (F R F') R U2 (r' U r) U2 x'",
+        recognition: "Đối xứng của Jb: có 1 thanh dài 3 ô ở mặt trái (L), khối 2 ô nằm ở mặt trước."
+      },
+      {
+        id: 'pll-f', code: 'F Perm', name: 'Chữ F (F Perm)', type: 'pll', twoLook: false, group: 'Hoán đổi kề (Full)',
+        alg: "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R",
+        triggers: "R' U' F' + (T Perm rút gọn) + U R",
+        recognition: "Có đúng 1 thanh dài 3 ô ở mặt trái (L), không có thanh 2 ô nào ở các mặt còn lại."
+      },
+      {
+        id: 'pll-ra', code: 'Ra Perm', name: 'Chữ R trái (Ra)', type: 'pll', twoLook: false, group: 'Hoán đổi kề (Full)',
+        alg: "R U' R' U' R U R D R' U' R D' R' U2 R' U'",
+        triggers: "R U' R' U' R U R D R' U' R D' R' U2 R' U'",
+        recognition: "Đèn pha ở mặt trái (L) và có 1 thanh 2 ô ở mặt trước (F) sát bên phải."
+      },
+      {
+        id: 'pll-rb', code: 'Rb Perm', name: 'Chữ R phải (Rb)', type: 'pll', twoLook: false, group: 'Hoán đổi kề (Full)',
+        alg: "R' U2 R U2 R' F R U R' U' R' F' R2 U'",
+        triggers: "R' U2 R U2 R' F (R U R' U') R' F' R2 U'",
+        recognition: "Đèn pha ở mặt sau (B) và có 1 thanh 2 ô ở mặt phải (R) sát phía trước."
+      },
+      // --- FULL PLL: DIAGONAL CORNER SWAP ---
+      {
+        id: 'pll-v', code: 'V Perm', name: 'Chữ V (V Perm)', type: 'pll', twoLook: false, group: 'Hoán đổi chéo (Full)',
+        alg: "R' U R' U' y R' F' R2 U' R' U R' F R F y'",
+        triggers: "(R' U R' U') y R' F' R2 U' R' U R' F R F",
+        recognition: "Không có đèn pha; có đúng 1 khối 2×2 ở góc trước-trái, 2 góc chéo đổi nhau."
+      },
+      {
+        id: 'pll-na', code: 'Na Perm', name: 'Chữ N phải (Na)', type: 'pll', twoLook: false, group: 'Hoán đổi chéo (Full)',
+        alg: "R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'",
+        triggers: "(R U R' U) + Jb Perm + (U' R U' R')",
+        recognition: "Cả 4 mặt đều có thanh 2 ô nằm ở bên PHẢI mỗi mặt. Dễ nhớ vì lồng Jb Perm vào giữa!"
+      },
+      {
+        id: 'pll-nb', code: 'Nb Perm', name: 'Chữ N trái (Nb)', type: 'pll', twoLook: false, group: 'Hoán đổi chéo (Full)',
+        alg: "R' U R U' R' F' U' F R U R' F R' F' R U' R",
+        triggers: "(R' U R U') R' F' U' F (R U R') F R' F' R U' R",
+        recognition: "Cả 4 mặt đều có thanh 2 ô nằm ở bên TRÁI mỗi mặt (đối xứng của Na)."
+      },
+      // --- FULL PLL: G PERMS ---
+      {
+        id: 'pll-ga', code: 'Ga Perm', name: 'Chữ G (Ga)', type: 'pll', twoLook: false, group: 'Nhóm G Perm (Full)',
+        alg: "R2 U R' U R' U' R U' R2 D U' R' U R D'",
+        triggers: "R2 U (R' U R' U' R) U' R2 (D U') (R' U R) D'",
+        recognition: "Đèn pha ở mặt trái (L), thanh 2 ô nằm ở phía trước của mặt phải (R)."
+      },
+      {
+        id: 'pll-gb', code: 'Gb Perm', name: 'Chữ G (Gb)', type: 'pll', twoLook: false, group: 'Nhóm G Perm (Full)',
+        alg: "R' U' R U D' R2 U R' U R U' R U' R2 D",
+        triggers: "(R' U' R) (U D') R2 U R' U R U' R U' R2 D",
+        recognition: "Đèn pha ở mặt trái (L), thanh 2 ô nằm ở mặt sau (B) phía bên phải."
+      },
+      {
+        id: 'pll-gc', code: 'Gc Perm', name: 'Chữ G (Gc)', type: 'pll', twoLook: false, group: 'Nhóm G Perm (Full)',
+        alg: "R2 U' R U' R U R' U R2 D' U R U' R' D",
+        triggers: "R2 U' (R U' R U R') U R2 (D' U) (R U' R') D",
+        recognition: "Đèn pha ở mặt trái (L), thanh 2 ô nằm ở phía sau của mặt phải (R)."
+      },
+      {
+        id: 'pll-gd', code: 'Gd Perm', name: 'Chữ G (Gd)', type: 'pll', twoLook: false, group: 'Nhóm G Perm (Full)',
+        alg: "R U R' U' D R2 U' R U' R' U R' U R2 D'",
+        triggers: "(R U R') (U' D) R2 U' R U' R' U R' U R2 D'",
+        recognition: "Đèn pha ở mặt trái (L), thanh 2 ô nằm ở mặt trước (F) phía bên phải."
+      }
+    ];
+
+    const ALL_CASES = [...OLL_CASES, ...PLL_CASES];
+
+    /* =========================================================================
+       2. MOVE DEFINITIONS & VIETNAMESE DESCRIPTIONS
+       ========================================================================= */
+    const MOVE_DEFS = {
+      R: { axis: 'x', layers: [1], baseTurn: -1, faceName: 'mặt Phải (R)' },
+      L: { axis: 'x', layers: [-1], baseTurn: 1, faceName: 'mặt Trái (L)' },
+      U: { axis: 'y', layers: [1], baseTurn: -1, faceName: 'mặt Trên (U)' },
+      D: { axis: 'y', layers: [-1], baseTurn: 1, faceName: 'mặt Dưới (D)' },
+      F: { axis: 'z', layers: [1], baseTurn: -1, faceName: 'mặt Trước (F)' },
+      B: { axis: 'z', layers: [-1], baseTurn: 1, faceName: 'mặt Sau (B)' },
+      M: { axis: 'x', layers: [0], baseTurn: 1, faceName: 'lớp giữa dọc M (theo chiều L)' },
+      E: { axis: 'y', layers: [0], baseTurn: 1, faceName: 'lớp giữa ngang E (theo chiều D)' },
+      S: { axis: 'z', layers: [0], baseTurn: -1, faceName: 'lớp giữa trước S (theo chiều F)' },
+      r: { axis: 'x', layers: [0, 1], baseTurn: -1, faceName: '2 lớp Phải (r / Rw)' },
+      l: { axis: 'x', layers: [-1, 0], baseTurn: 1, faceName: '2 lớp Trái (l / Lw)' },
+      u: { axis: 'y', layers: [0, 1], baseTurn: -1, faceName: '2 lớp Trên (u / Uw)' },
+      d: { axis: 'y', layers: [-1, 0], baseTurn: 1, faceName: '2 lớp Dưới (d / Dw)' },
+      f: { axis: 'z', layers: [0, 1], baseTurn: -1, faceName: '2 lớp Trước (f / Fw)' },
+      b: { axis: 'z', layers: [-1, 0], baseTurn: 1, faceName: '2 lớp Sau (b / Bw)' },
+      x: { axis: 'x', layers: [-1, 0, 1], baseTurn: -1, faceName: 'cả khối theo trục R (x)' },
+      y: { axis: 'y', layers: [-1, 0, 1], baseTurn: -1, faceName: 'cả khối theo trục U (y)' },
+      z: { axis: 'z', layers: [-1, 0, 1], baseTurn: -1, faceName: 'cả khối theo trục F (z)' }
+    };
+
+    function parseAlg(algStr) {
+      const cleaned = (algStr || '')
+        .replace(/Rw/g, 'r').replace(/Lw/g, 'l').replace(/Uw/g, 'u')
+        .replace(/Dw/g, 'd').replace(/Fw/g, 'f').replace(/Bw/g, 'b')
+        .replace(/[()[\]]/g, ' ')
+        .trim();
+      if (!cleaned) return [];
+      const tokens = cleaned.split(/\s+/);
+      const moves = [];
+      for (const tok of tokens) {
+        const base = tok[0];
+        const mod = tok.slice(1);
+        if (!MOVE_DEFS[base]) continue;
+        let mult = 1;
+        if (mod === '') mult = 1;
+        else if (mod === "'") mult = -1;
+        else if (mod === '2') mult = 2;
+        else if (mod === "2'") mult = -2;
+        else continue;
+        moves.push({ token: base + (mod === "2'" ? '2' : mod), base, mult });
+      }
+      return moves;
+    }
+
+    function invertMove(m) {
+      if (Math.abs(m.mult) === 2) return { token: m.base + '2', base: m.base, mult: 2 };
+      const invMult = -m.mult;
+      return { token: m.base + (invMult === -1 ? "'" : ''), base: m.base, mult: invMult };
+    }
+
+    function invertAlg(moves) {
+      return [...moves].reverse().map(invertMove);
+    }
+
+    function describeMoveVi(m) {
+      const def = MOVE_DEFS[m.base];
+      if (!def) return '';
+      if (Math.abs(m.mult) === 2) {
+        return `Xoay ${def.faceName} 180° (2 lần 90°).`;
+      }
+      if (m.mult === 1) {
+        return `Xoay ${def.faceName} 90° cùng chiều kim đồng hồ.`;
+      }
+      return `Xoay ${def.faceName} 90° ngược chiều kim đồng hồ.`;
+    }
+
+    /* =========================================================================
+       3. PURE VIRTUAL CUBE SIMULATOR (For exact 2D OLL/PLL SVG Diagrams)
+       ========================================================================= */
+    const COLOR_HEX = {
+      Y: '#facc15', // Up (Yellow)
+      W: '#f8fafc', // Down (White)
+      G: '#22c55e', // Front (Green)
+      B: '#3b82f6', // Back (Blue)
+      R: '#ef4444', // Right (Red)
+      O: '#f97316', // Left (Orange)
+      X: '#334155'  // Masked gray
+    };
+
+    function createVirtualCube() {
+      const cubies = [];
+      let id = 0;
+      for (let x = -1; x <= 1; x++) {
+        for (let y = -1; y <= 1; y++) {
+          for (let z = -1; z <= 1; z++) {
+            if (x === 0 && y === 0 && z === 0) continue;
+            const stickers = {};
+            if (y === 1) stickers['0,1,0'] = 'Y';
+            if (y === -1) stickers['0,-1,0'] = 'W';
+            if (z === 1) stickers['0,0,1'] = 'G';
+            if (z === -1) stickers['0,0,-1'] = 'B';
+            if (x === 1) stickers['1,0,0'] = 'R';
+            if (x === -1) stickers['-1,0,0'] = 'O';
+            cubies.push({ id: id++, pos: [x, y, z], homePos: [x, y, z], stickers });
+          }
+        }
+      }
+      return cubies;
+    }
+
+    function rotVec3(v, axis, turns) {
+      let [x, y, z] = v;
+      const t = ((turns % 4) + 4) % 4;
+      for (let i = 0; i < t; i++) {
+        if (axis === 'x') [x, y, z] = [x, -z, y];
+        else if (axis === 'y') [x, y, z] = [z, y, -x];
+        else if (axis === 'z') [x, y, z] = [-y, x, z];
+      }
+      return [x, y, z];
+    }
+
+    function applyVirtualMove(cubies, move) {
+      const def = MOVE_DEFS[move.base];
+      const axIdx = def.axis === 'x' ? 0 : def.axis === 'y' ? 1 : 2;
+      const turns = def.baseTurn * move.mult;
+      for (const c of cubies) {
+        if (def.layers.includes(c.pos[axIdx])) {
+          c.pos = rotVec3(c.pos, def.axis, turns);
+          const nextSt = {};
+          for (const key in c.stickers) {
+            const n = key.split(',').map(Number);
+            const rn = rotVec3(n, def.axis, turns);
+            nextSt[rn.join(',')] = c.stickers[key];
+          }
+          c.stickers = nextSt;
+        }
+      }
+    }
+
+    function generate2DPatternSVG(caseObj, size = 76) {
+      const cubies = createVirtualCube();
+      const moves = parseAlg(caseObj.alg);
+      const inv = invertAlg(moves);
+      for (const m of inv) applyVirtualMove(cubies, m);
+
+      const getSticker = (x, y, z, normalStr) => {
+        const c = cubies.find(item => item.pos[0] === x && item.pos[1] === y && item.pos[2] === z);
+        return c ? (c.stickers[normalStr] || null) : null;
+      };
+
+      const cell = 24;
+      const gap = 3;
+      const pad = 16;
+      const gridStart = pad;
+      const vb = pad * 2 + cell * 3 + gap * 2;
+
+      let svg = `<svg viewBox="0 0 ${vb} ${vb}" width="${size}" height="${size}" class="shrink-0" aria-hidden="true">`;
+      svg += `<rect x="0" y="0" width="${vb}" height="${vb}" rx="10" fill="#0f172a"/>`;
+
+      // Top 3x3 face (y = 1, z from -1 to +1, x from -1 to +1)
+      const cxOf = (x) => gridStart + (x + 1) * (cell + gap);
+      const cyOf = (z) => gridStart + (z + 1) * (cell + gap);
+
+      for (let z = -1; z <= 1; z++) {
+        for (let x = -1; x <= 1; x++) {
+          const col = getSticker(x, 1, z, '0,1,0');
+          const fill = (caseObj.type === 'oll')
+            ? (col === 'Y' ? COLOR_HEX.Y : '#334155')
+            : (COLOR_HEX[col] || '#334155');
+          svg += `<rect x="${cxOf(x)}" y="${cyOf(z)}" width="${cell}" height="${cell}" rx="4" fill="${fill}" stroke="#020617" stroke-width="1.5"/>`;
+        }
+      }
+
+      // Side bars around the 3x3 top face
+      const barThick = 7;
+      const barOff = 4;
+      for (let i = -1; i <= 1; i++) {
+        // Back (z = -1, normal 0,0,-1)
+        const bCol = getSticker(i, 1, -1, '0,0,-1');
+        if (caseObj.type === 'pll' || bCol === 'Y') {
+          svg += `<rect x="${cxOf(i) + 2}" y="${gridStart - barOff - barThick}" width="${cell - 4}" height="${barThick}" rx="2.5" fill="${COLOR_HEX[bCol]}"/>`;
+        }
+        // Front (z = 1, normal 0,0,1)
+        const fCol = getSticker(i, 1, 1, '0,0,1');
+        if (caseObj.type === 'pll' || fCol === 'Y') {
+          svg += `<rect x="${cxOf(i) + 2}" y="${gridStart + 3 * cell + 2 * gap + barOff}" width="${cell - 4}" height="${barThick}" rx="2.5" fill="${COLOR_HEX[fCol]}"/>`;
+        }
+        // Left (x = -1, normal -1,0,0)
+        const lCol = getSticker(-1, 1, i, '-1,0,0');
+        if (caseObj.type === 'pll' || lCol === 'Y') {
+          svg += `<rect x="${gridStart - barOff - barThick}" y="${cyOf(i) + 2}" width="${barThick}" height="${cell - 4}" rx="2.5" fill="${COLOR_HEX[lCol]}"/>`;
+        }
+        // Right (x = 1, normal 1,0,0)
+        const rCol = getSticker(1, 1, i, '1,0,0');
+        if (caseObj.type === 'pll' || rCol === 'Y') {
+          svg += `<rect x="${gridStart + 3 * cell + 2 * gap + barOff}" y="${cyOf(i) + 2}" width="${barThick}" height="${cell - 4}" rx="2.5" fill="${COLOR_HEX[rCol]}"/>`;
+        }
+      }
+
+      // For PLL: draw permutation arrows showing where each U-layer piece moves!
+      if (caseObj.type === 'pll') {
+        const uid = caseObj.id.replace(/[^a-z0-9]/gi, '');
+        svg += `<defs><marker id="arr-${uid}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#0f172a"/></marker></defs>`;
+        const uCubies = cubies.filter(c => c.pos[1] === 1 && !(c.pos[0] === 0 && c.pos[2] === 0));
+        const drawnPairs = new Set();
+        for (const c of uCubies) {
+          const [sx, , sz] = c.pos;
+          const [ex, , ez] = c.homePos;
+          if (sx === ex && sz === ez) continue;
+          const x1 = cxOf(sx) + cell / 2;
+          const y1 = cyOf(sz) + cell / 2;
+          const x2 = cxOf(ex) + cell / 2;
+          const y2 = cyOf(ez) + cell / 2;
+          // Check if reciprocal 2-cycle
+          const other = uCubies.find(o => o.pos[0] === ex && o.pos[2] === ez && o.homePos[0] === sx && o.homePos[2] === sz);
+          const pairKey = [ `${sx},${sz}`, `${ex},${ez}` ].sort().join('|');
+          if (other && drawnPairs.has(pairKey)) continue;
+          drawnPairs.add(pairKey);
+
+          const dx = x2 - x1, dy = y2 - y1;
+          const len = Math.hypot(dx, dy) || 1;
+          const shrink = 7;
+          const ax1 = x1 + (dx / len) * (other ? shrink : 4);
+          const ay1 = y1 + (dy / len) * (other ? shrink : 4);
+          const ax2 = x2 - (dx / len) * shrink;
+          const ay2 = y2 - (dy / len) * shrink;
+
+          svg += `<line x1="${ax1.toFixed(1)}" y1="${ay1.toFixed(1)}" x2="${ax2.toFixed(1)}" y2="${ay2.toFixed(1)}" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round" marker-end="url(#arr-${uid})" ${other ? `marker-start="url(#arr-${uid})"` : ''}/>`;
+        }
+      }
+
+      svg += `</svg>`;
+      return svg;
+    }
+
+    /* =========================================================================
+       4. WEB AUDIO SYNTHESIZED CLICK SOUND
+       ========================================================================= */
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function playTurnSound() {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(240 + Math.random() * 50, now);
+        osc.frequency.exponentialRampToValueAtTime(95, now + 0.045);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.055);
+      } catch (e) { /* ignore audio errors */ }
+    }
+
+    /* =========================================================================
+       5. THREE.JS 3D RUBIK'S CUBE ENGINE
+       ========================================================================= */
+    const container = document.getElementById('cube-canvas-container');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    container.appendChild(renderer.domElement);
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
+    scene.add(ambientLight);
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.65);
+    dirLight1.position.set(6, 10, 8);
+    scene.add(dirLight1);
+    const dirLight2 = new THREE.DirectionalLight(0xcbd5e1, 0.35);
+    dirLight2.position.set(-7, -4, -6);
+    scene.add(dirLight2);
+
+    // Camera spherical orbit state
+    const DEFAULT_CAM = { theta: 0.58, phi: 1.02, radius: 8.6 };
+    const TOP_CAM = { theta: 0.02, phi: 0.32, radius: 8.4 };
+    let camTarget = { ...DEFAULT_CAM };
+    let camCurrent = { ...DEFAULT_CAM };
+
+    function updateCameraPosition() {
+      camCurrent.theta += (camTarget.theta - camCurrent.theta) * 0.16;
+      camCurrent.phi += (camTarget.phi - camCurrent.phi) * 0.16;
+      camCurrent.radius += (camTarget.radius - camCurrent.radius) * 0.16;
+      const r = camCurrent.radius;
+      camera.position.set(
+        r * Math.sin(camCurrent.phi) * Math.sin(camCurrent.theta),
+        r * Math.cos(camCurrent.phi),
+        r * Math.sin(camCurrent.phi) * Math.cos(camCurrent.theta)
+      );
+      camera.lookAt(0, 0, 0);
+    }
+
+    // Pointer drag orbit
+    let isDragging = false;
+    let prevPointer = { x: 0, y: 0 };
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      prevPointer = { x: e.clientX, y: e.clientY };
+      renderer.domElement.setPointerCapture(e.pointerId);
+    });
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevPointer.x;
+      const dy = e.clientY - prevPointer.y;
+      prevPointer = { x: e.clientX, y: e.clientY };
+      camTarget.theta -= dx * 0.0085;
+      camTarget.phi = Math.max(0.18, Math.min(Math.PI - 0.18, camTarget.phi - dy * 0.0085));
+    });
+    const stopDrag = () => { isDragging = false; };
+    renderer.domElement.addEventListener('pointerup', stopDrag);
+    renderer.domElement.addEventListener('pointercancel', stopDrag);
+
+    // Build 26 Cubies
+    const cubeGroup = new THREE.Group();
+    const pivotGroup = new THREE.Group();
+    scene.add(cubeGroup);
+    scene.add(pivotGroup);
+
+    const PLASTIC_MAT = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.38, metalness: 0.08 });
+    const STICKER_MATS = {
+      Y: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.22, metalness: 0.04 }),
+      W: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.22, metalness: 0.04 }),
+      G: new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.22, metalness: 0.04 }),
+      B: new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.22, metalness: 0.04 }),
+      R: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.22, metalness: 0.04 }),
+      O: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.22, metalness: 0.04 }),
+      MASK: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.05 })
+    };
+
+    function createRoundedStickerGeo(w, h, r) {
+      const shape = new THREE.Shape();
+      const x = -w / 2, y = -h / 2;
+      shape.moveTo(x + r, y);
+      shape.lineTo(x + w - r, y);
+      shape.quadraticCurveTo(x + w, y, x + w, y + r);
+      shape.lineTo(x + w, y + h - r);
+      shape.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      shape.lineTo(x + r, y + h);
+      shape.quadraticCurveTo(x, y + h, x, y + h - r);
+      shape.lineTo(x, y + r);
+      shape.quadraticCurveTo(x, y, x + r, y);
+      return new THREE.ShapeGeometry(shape, 5);
+    }
+
+    const coreGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+    const stickerGeo = createRoundedStickerGeo(0.81, 0.81, 0.11);
+    const cubieMeshes = [];
+
+    function buildCubeMeshes() {
+      while (cubeGroup.children.length) cubeGroup.remove(cubeGroup.children[0]);
+      cubieMeshes.length = 0;
+
+      const stickerSpecs = [
+        { check: (x, y, z) => y === 1, color: 'Y', pos: [0, 0.482, 0], rot: [-Math.PI / 2, 0, 0] },
+        { check: (x, y, z) => y === -1, color: 'W', pos: [0, -0.482, 0], rot: [Math.PI / 2, 0, 0] },
+        { check: (x, y, z) => z === 1, color: 'G', pos: [0, 0, 0.482], rot: [0, 0, 0] },
+        { check: (x, y, z) => z === -1, color: 'B', pos: [0, 0, -0.482], rot: [0, Math.PI, 0] },
+        { check: (x, y, z) => x === 1, color: 'R', pos: [0.482, 0, 0], rot: [0, Math.PI / 2, 0] },
+        { check: (x, y, z) => x === -1, color: 'O', pos: [-0.482, 0, 0], rot: [0, -Math.PI / 2, 0] }
+      ];
+
+      for (let x = -1; x <= 1; x++) {
+        for (let y = -1; y <= 1; y++) {
+          for (let z = -1; z <= 1; z++) {
+            if (x === 0 && y === 0 && z === 0) continue;
+            const cubie = new THREE.Group();
+            cubie.position.set(x, y, z);
+            cubie.userData = { homeY: y, stickerMeshes: [] };
+
+            const core = new THREE.Mesh(coreGeo, PLASTIC_MAT);
+            cubie.add(core);
+
+            for (const sp of stickerSpecs) {
+              if (sp.check(x, y, z)) {
+                const st = new THREE.Mesh(stickerGeo, STICKER_MATS[sp.color]);
+                st.position.set(...sp.pos);
+                st.rotation.set(...sp.rot);
+                st.userData = { origColor: sp.color };
+                cubie.add(st);
+                cubie.userData.stickerMeshes.push(st);
+              }
+            }
+            cubeGroup.add(cubie);
+            cubieMeshes.push(cubie);
+          }
+        }
+      }
+    }
+    buildCubeMeshes();
+
+    let ollMaskEnabled = true;
+    function applyOllMaskVisual(enableMask) {
+      for (const cubie of cubieMeshes) {
+        const isULayerPiece = cubie.userData.homeY === 1;
+        for (const st of cubie.userData.stickerMeshes) {
+          const c = st.userData.origColor;
+          if (enableMask && isULayerPiece && c !== 'Y') {
+            st.material = STICKER_MATS.MASK;
+          } else {
+            st.material = STICKER_MATS[c];
+          }
+        }
+      }
+    }
+
+    function snapCubieTransform(cubie) {
+      cubie.position.set(
+        Math.round(cubie.position.x),
+        Math.round(cubie.position.y),
+        Math.round(cubie.position.z)
+      );
+      const m = new THREE.Matrix4().makeRotationFromQuaternion(cubie.quaternion);
+      const e = m.elements;
+      for (let i = 0; i < 12; i++) {
+        if (i % 4 !== 3) e[i] = Math.round(e[i]);
+      }
+      cubie.quaternion.setFromRotationMatrix(m);
+      cubie.rotation.setFromQuaternion(cubie.quaternion);
+    }
+
+    function applyMoveInstant(move) {
+      const def = MOVE_DEFS[move.base];
+      if (!def) return;
+      const angle = def.baseTurn * move.mult * (Math.PI / 2);
+      const active = cubieMeshes.filter(c => def.layers.includes(Math.round(c.position[def.axis])));
+      pivotGroup.rotation.set(0, 0, 0);
+      pivotGroup.updateMatrixWorld(true);
+      active.forEach(c => pivotGroup.attach(c));
+      pivotGroup.rotation[def.axis] = angle;
+      pivotGroup.updateMatrixWorld(true);
+      active.forEach(c => {
+        cubeGroup.attach(c);
+        snapCubieTransform(c);
+      });
+      pivotGroup.rotation.set(0, 0, 0);
+    }
+
+    // Animation Queue
+    let activeAnim = null;
+    const animQueue = [];
+    let playbackSpeed = 1.0;
+
+    function clearAnimations() {
+      animQueue.length = 0;
+      if (activeAnim) {
+        // Finish active animation immediately so cube stays clean
+        pivotGroup.rotation[activeAnim.axis] = activeAnim.targetAngle;
+        pivotGroup.updateMatrixWorld(true);
+        activeAnim.cubies.forEach(c => {
+          cubeGroup.attach(c);
+          snapCubieTransform(c);
+        });
+        pivotGroup.rotation.set(0, 0, 0);
+        activeAnim = null;
+      }
+    }
+
+    function enqueueAnimatedMove(move, onComplete, durationOverride) {
+      animQueue.push({ move, onComplete, durationOverride });
+    }
+
+    function startNextAnim() {
+      if (activeAnim || animQueue.length === 0) return;
+      const item = animQueue.shift();
+      const def = MOVE_DEFS[item.move.base];
+      if (!def) {
+        if (item.onComplete) item.onComplete();
+        return;
+      }
+      const targetAngle = def.baseTurn * item.move.mult * (Math.PI / 2);
+      const active = cubieMeshes.filter(c => def.layers.includes(Math.round(c.position[def.axis])));
+      pivotGroup.rotation.set(0, 0, 0);
+      pivotGroup.updateMatrixWorld(true);
+      active.forEach(c => pivotGroup.attach(c));
+
+      const baseMs = Math.abs(item.move.mult) === 2 ? 430 : 300;
+      const duration = item.durationOverride || (baseMs / playbackSpeed);
+
+      playTurnSound();
+      activeAnim = {
+        axis: def.axis,
+        targetAngle,
+        cubies: active,
+        startTime: performance.now(),
+        duration,
+        onComplete: item.onComplete
+      };
+    }
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+
+    function resizeRenderer() {
+      const w = container.clientWidth || 400;
+      const h = container.clientHeight || 340;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    }
+    window.addEventListener('resize', resizeRenderer);
+    resizeRenderer();
+
+    function animateLoop(now) {
+      requestAnimationFrame(animateLoop);
+      updateCameraPosition();
+
+      if (!activeAnim && animQueue.length > 0) {
+        startNextAnim();
+      }
+      if (activeAnim) {
+        const elapsed = now - activeAnim.startTime;
+        const t = Math.min(1, elapsed / activeAnim.duration);
+        pivotGroup.rotation[activeAnim.axis] = activeAnim.targetAngle * easeInOutCubic(t);
+        if (t >= 1) {
+          pivotGroup.rotation[activeAnim.axis] = activeAnim.targetAngle;
+          pivotGroup.updateMatrixWorld(true);
+          activeAnim.cubies.forEach(c => {
+            cubeGroup.attach(c);
+            snapCubieTransform(c);
+          });
+          pivotGroup.rotation.set(0, 0, 0);
+          const cb = activeAnim.onComplete;
+          activeAnim = null;
+          if (cb) cb();
+        }
+      }
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animateLoop);
+
+    /* =========================================================================
+       6. APP STATE & PLAYBACK CONTROLLER
+       ========================================================================= */
+    let activeTab = 'oll'; // 'oll' | 'pll' | 'notation' | 'custom'
+    let activeFilter = 'all';
+    let searchQuery = '';
+    let selectedCase = OLL_CASES[3]; // Start on Sune (classic & recognizable!)
+    let currentMoves = [];
+    let currentStep = 0; // 0..currentMoves.length
+    let isPlaying = false;
+    let isLooping = false;
+    let playTimer = null;
+    let customStartMode = 'inverse';
+
+    // Mastered persistence
+    let masteredSet = new Set();
+    try {
+      const saved = JSON.parse(localStorage.getItem('rubik_studio_mastered') || '[]');
+      if (Array.isArray(saved)) masteredSet = new Set(saved);
+    } catch (e) { /* ignore storage errors */ }
+
+    function saveMastered() {
+      try {
+        localStorage.setItem('rubik_studio_mastered', JSON.stringify([...masteredSet]));
+      } catch (e) { /* ignore */ }
+      document.getElementById('mastered-count').textContent = `${masteredSet.size}/${ALL_CASES.length}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden', 'toast-enter');
+      void el.offsetWidth;
+      el.classList.add('toast-enter');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    function stopPlayback() {
+      isPlaying = false;
+      clearTimeout(playTimer);
+      playTimer = null;
+      updatePlayButtonUI();
+    }
+
+    function updatePlayButtonUI() {
+      const playIcon = document.getElementById('icon-play');
+      const pauseIcon = document.getElementById('icon-pause');
+      const label = document.getElementById('play-label');
+      if (isPlaying) {
+        playIcon.classList.add('hidden');
+        pauseIcon.classList.remove('hidden');
+        label.textContent = 'Tạm dừng';
+      } else {
+        playIcon.classList.remove('hidden');
+        pauseIcon.classList.add('hidden');
+        label.textContent = currentStep >= currentMoves.length && currentMoves.length > 0 ? 'Chạy lại' : 'Phát';
+      }
+    }
+
+    function rebuildCubeToStep(targetStep) {
+      clearAnimations();
+      buildCubeMeshes();
+      const isOll = selectedCase && selectedCase.type === 'oll';
+      applyOllMaskVisual(isOll && ollMaskEnabled);
+
+      const useInverseSetup = selectedCase ? (selectedCase.startMode !== 'solved') : true;
+      if (useInverseSetup) {
+        const inv = invertAlg(currentMoves);
+        for (const m of inv) applyMoveInstant(m);
+      }
+      for (let i = 0; i < targetStep; i++) {
+        applyMoveInstant(currentMoves[i]);
+      }
+      currentStep = targetStep;
+      updateStageUI();
+    }
+
+    function loadCase(caseObj, autoStart = false) {
+      stopPlayback();
+      selectedCase = caseObj;
+      currentMoves = parseAlg(caseObj.alg);
+      currentStep = 0;
+
+      // Update OLL mask button visibility
+      const maskBtn = document.getElementById('btn-oll-mask');
+      if (caseObj.type === 'oll') {
+        maskBtn.classList.remove('hidden');
+        maskBtn.textContent = ollMaskEnabled ? 'Chế độ OLL: Bật' : 'Chế độ OLL: Tắt';
+      } else {
+        maskBtn.classList.add('hidden');
+      }
+
+      rebuildCubeToStep(0);
+      renderAlgChips();
+      renderCaseDetailCard();
+      renderCaseGrid();
+
+      if (autoStart) startPlayback();
+    }
+
+    function updateStageUI() {
+      const badge = document.getElementById('stage-badge');
+      const title = document.getElementById('stage-title');
+      const counter = document.getElementById('stage-step-counter');
+      const statusPill = document.getElementById('stage-status-pill');
+      const moveBadge = document.getElementById('current-move-badge');
+      const moveDesc = document.getElementById('current-move-desc');
+
+      if (selectedCase) {
+        if (selectedCase.type === 'oll') {
+          badge.textContent = selectedCase.twoLook ? '2-Look OLL' : 'Full OLL';
+          badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/30';
+        } else if (selectedCase.type === 'pll') {
+          badge.textContent = selectedCase.twoLook ? '2-Look PLL' : 'Full PLL';
+          badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-sky-400/20 text-sky-300 border border-sky-400/30';
+        } else {
+          badge.textContent = 'Tự nhập';
+          badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-purple-400/20 text-purple-300 border border-purple-400/30';
+        }
+        title.textContent = `${selectedCase.code} — ${selectedCase.name}`;
+      }
+
+      counter.textContent = `Bước ${currentStep} / ${currentMoves.length}`;
+
+      // Highlight chips
+      const chips = document.querySelectorAll('#alg-chips-container .move-chip');
+      chips.forEach((chip, idx) => {
+        chip.classList.remove('active', 'done');
+        if (idx < currentStep - 1) chip.classList.add('done');
+        else if (idx === currentStep - 1) chip.classList.add('active');
+      });
+
+      if (currentMoves.length === 0) {
+        moveBadge.textContent = '—';
+        moveDesc.textContent = 'Chưa có công thức nào được nạp.';
+        statusPill.textContent = 'Sẵn sàng';
+        statusPill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-900/90 text-slate-300 border border-slate-700/80';
+      } else if (currentStep === 0) {
+        moveBadge.textContent = 'Bắt đầu';
+        moveDesc.innerHTML = `Nước tiếp theo: <strong class="text-amber-300 font-mono">${currentMoves[0].token}</strong> — ${describeMoveVi(currentMoves[0])}`;
+        statusPill.textContent = 'Trạng thái ban đầu';
+        statusPill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-900/90 text-slate-300 border border-slate-700/80';
+      } else if (currentStep >= currentMoves.length) {
+        const last = currentMoves[currentMoves.length - 1];
+        moveBadge.textContent = last.token;
+        moveDesc.innerHTML = `Hoàn tất công thức! (${describeMoveVi(last)})`;
+        statusPill.textContent = 'Đã giải xong!';
+        statusPill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } else {
+        const cur = currentMoves[currentStep - 1];
+        moveBadge.textContent = cur.token;
+        moveDesc.textContent = describeMoveVi(cur);
+        statusPill.textContent = isPlaying ? 'Đang chạy...' : 'Đang tạm dừng';
+        statusPill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/35';
+      }
+
+      updatePlayButtonUI();
+    }
+
+    function renderAlgChips() {
+      const box = document.getElementById('alg-chips-container');
+      if (currentMoves.length === 0) {
+        box.innerHTML = '<span class="text-xs text-slate-500">Không có nước xoay nào.</span>';
+        return;
+      }
+      box.innerHTML = currentMoves.map((m, idx) => `
+        <button data-step="${idx + 1}" class="move-chip font-mono font-bold text-xs sm:text-sm px-2.5 py-1.5 rounded-lg bg-slate-800/90 text-slate-100 border border-slate-700 hover:border-amber-400/70">
+          ${m.token}
+        </button>
+      `).join('');
+
+      box.querySelectorAll('.move-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          stopPlayback();
+          const target = Number(btn.dataset.step);
+          rebuildCubeToStep(target);
+        });
+      });
+      updateStageUI();
+    }
+
+    function stepForward(fromAuto = false) {
+      if (activeAnim || currentStep >= currentMoves.length) return;
+      const move = currentMoves[currentStep];
+      currentStep++;
+      updateStageUI();
+      enqueueAnimatedMove(move, () => {
+        if (isPlaying && fromAuto) {
+          if (currentStep < currentMoves.length) {
+            playTimer = setTimeout(() => stepForward(true), Math.max(70, 170 / playbackSpeed));
+          } else if (isLooping) {
+            playTimer = setTimeout(() => {
+              if (!isPlaying) return;
+              rebuildCubeToStep(0);
+              playTimer = setTimeout(() => {
+                if (isPlaying) stepForward(true);
+              }, 550);
+            }, 950);
+          } else {
+            stopPlayback();
+          }
+        }
+      });
+    }
+
+    function stepBackward() {
+      stopPlayback();
+      if (activeAnim || currentStep <= 0) return;
+      const prevMove = currentMoves[currentStep - 1];
+      const inv = invertMove(prevMove);
+      currentStep--;
+      updateStageUI();
+      enqueueAnimatedMove(inv);
+    }
+
+    function startPlayback() {
+      if (currentMoves.length === 0) return;
+      if (currentStep >= currentMoves.length) {
+        rebuildCubeToStep(0);
+      }
+      isPlaying = true;
+      updateStageUI();
+      stepForward(true);
+    }
+
+    /* =========================================================================
+       7. CASE DETAIL CARD & LIBRARY RENDERING
+       ========================================================================= */
+    function renderCaseDetailCard() {
+      const card = document.getElementById('case-detail-card');
+      if (!selectedCase || selectedCase.type === 'custom') {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      document.getElementById('detail-svg-box').innerHTML = generate2DPatternSVG(selectedCase, 68);
+      document.getElementById('detail-recognition').textContent = selectedCase.recognition;
+      document.getElementById('detail-triggers').textContent = selectedCase.triggers;
+
+      const isMastered = masteredSet.has(selectedCase.id);
+      document.querySelectorAll('.btn-mastered-toggle').forEach(btn => {
+        if (isMastered) {
+          btn.textContent = '✓ Đã thuộc công thức này';
+          btn.className = 'btn-mastered-toggle inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors shrink-0 bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30';
+        } else {
+          btn.textContent = 'Đánh dấu đã thuộc';
+          btn.className = 'btn-mastered-toggle inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors shrink-0 bg-slate-800 text-slate-200 border-slate-700 hover:border-emerald-500/50 hover:text-emerald-300';
+        }
+        if (btn.id === 'btn-mastered-desktop') btn.classList.add('hidden', 'sm:inline-flex');
+      });
+    }
+
+    function getFilterOptionsForTab(tab) {
+      if (tab === 'oll') {
+        return [
+          { id: 'all', label: 'Tất cả (20)' },
+          { id: '2look', label: '★ 2-Look OLL (10)' },
+          { id: 'full', label: 'Full OLL mở rộng' },
+          { id: 'unmastered', label: 'Chưa thuộc' }
+        ];
+      }
+      return [
+        { id: 'all', label: 'Tất cả (21)' },
+        { id: '2look', label: '★ 2-Look PLL (6)' },
+        { id: 'edges', label: 'Đổi cạnh' },
+        { id: 'corners', label: 'Đổi góc' },
+        { id: 'gperm', label: 'Nhóm G' },
+        { id: 'unmastered', label: 'Chưa thuộc' }
+      ];
+    }
+
+    function renderFilterPills() {
+      const container = document.getElementById('filter-pills');
+      const opts = getFilterOptionsForTab(activeTab);
+      container.innerHTML = opts.map(opt => {
+        const active = activeFilter === opt.id;
+        return `<button data-filter="${opt.id}" class="filter-pill px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+          active
+            ? 'bg-amber-400/20 text-amber-300 border-amber-400/50'
+            : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200 hover:border-slate-700'
+        }">${opt.label}</button>`;
+      }).join('');
+
+      container.querySelectorAll('.filter-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeFilter = btn.dataset.filter;
+          renderFilterPills();
+          renderCaseGrid();
+        });
+      });
+
+      const banner = document.getElementById('library-banner');
+      if (activeTab === 'oll') {
+        banner.innerHTML = '<strong>Lộ trình OLL:</strong> Hãy lọc <strong>★ 2-Look OLL (10 công thức)</strong> để học trước: 3 công thức tạo dấu cộng vàng + 7 công thức lật góc vàng.';
+      } else {
+        banner.innerHTML = '<strong>Lộ trình PLL:</strong> Bắt đầu với <strong>★ 2-Look PLL (6 công thức)</strong>: T Perm, Y Perm (đổi góc) + Ua, Ub, H, Z (đổi cạnh), rồi học nốt 15 công thức còn lại.';
+      }
+    }
+
+    // Cache SVG strings so filtering/re-rendering is instantaneous
+    const svgCache = {};
+    function getCachedSVG(caseObj) {
+      if (!svgCache[caseObj.id]) {
+        svgCache[caseObj.id] = generate2DPatternSVG(caseObj, 56);
+      }
+      return svgCache[caseObj.id];
+    }
+
+    function renderCaseGrid() {
+      if (activeTab !== 'oll' && activeTab !== 'pll') return;
+      const list = activeTab === 'oll' ? OLL_CASES : PLL_CASES;
+      const q = searchQuery.trim().toLowerCase();
+
+      const filtered = list.filter(item => {
+        if (activeFilter === '2look' && !item.twoLook) return false;
+        if (activeFilter === 'full' && item.twoLook) return false;
+        if (activeFilter === 'unmastered' && masteredSet.has(item.id)) return false;
+        if (activeFilter === 'edges' && !item.group.includes('cạnh')) return false;
+        if (activeFilter === 'corners' && !item.group.includes('góc')) return false;
+        if (activeFilter === 'gperm' && !item.group.includes('G Perm')) return false;
+        if (q) {
+          const hay = `${item.code} ${item.name} ${item.group} ${item.alg}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const grid = document.getElementById('case-grid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-2 py-10 text-center text-xs text-slate-400">Không tìm thấy công thức phù hợp với bộ lọc hiện tại.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(item => {
+        const isSel = selectedCase && selectedCase.id === item.id;
+        const isDone = masteredSet.has(item.id);
+        return `
+          <button data-case-id="${item.id}" class="case-card text-left p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 flex flex-col gap-2 ${isSel ? 'selected' : ''}">
+            <div class="flex items-start justify-between gap-2 w-full">
+              ${getCachedSVG(item)}
+              <div class="flex flex-col items-end gap-1">
+                ${item.twoLook ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-400/15 text-amber-300 border border-amber-400/30">2-Look</span>' : ''}
+                ${isDone ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">✓ Thuộc</span>' : ''}
+              </div>
+            </div>
+            <div class="w-full min-w-0">
+              <div class="text-xs font-bold text-white truncate">${item.code}</div>
+              <div class="text-[11px] text-slate-400 truncate">${item.name}</div>
+              <div class="font-mono text-[10px] text-slate-500 truncate mt-1">${item.alg}</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.case-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const found = ALL_CASES.find(c => c.id === card.dataset.caseId);
+          if (found) loadCase(found, false);
+        });
+      });
+    }
+
+    /* =========================================================================
+       8. INTERACTIVE 3D NOTATION PANEL
+       ========================================================================= */
+    const NOTATION_GROUPS = [
+      { title: '6 Mặt cơ bản (1 lớp)', moves: ['R', "R'", 'R2', 'L', "L'", 'L2', 'U', "U'", 'U2', 'D', "D'", 'D2', 'F', "F'", 'F2', 'B', "B'", 'B2'] },
+      { title: 'Xoay 2 lớp (Wide — hay gặp ở OLL)', moves: ['r', "r'", 'l', "l'", 'u', "u'", 'f', "f'"] },
+      { title: 'Lớp giữa (Slice — hay gặp ở H/Z Perm)', moves: ['M', "M'", 'M2', 'E', "E'", 'S', "S'"] },
+      { title: 'Xoay cả khối Rubik', moves: ['x', "x'", 'y', "y'", 'z', "z'"] }
+    ];
+
+    function renderNotationPanel() {
+      const wrap = document.getElementById('notation-groups');
+      wrap.innerHTML = NOTATION_GROUPS.map(g => `
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${g.title}</span>
+          <div class="grid grid-cols-6 gap-1.5">
+            ${g.moves.map(tok => `
+              <button data-move="${tok}" class="notation-btn py-2 rounded-lg bg-slate-950 hover:bg-amber-400 hover:text-slate-950 text-slate-100 font-mono font-bold text-xs border border-slate-800 hover:border-amber-300 transition-colors">
+                ${tok}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      wrap.querySelectorAll('.notation-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          stopPlayback();
+          const parsed = parseAlg(btn.dataset.move);
+          if (parsed.length === 0) return;
+          const m = parsed[0];
+          document.getElementById('current-move-badge').textContent = m.token;
+          document.getElementById('current-move-desc').textContent = describeMoveVi(m);
+          document.getElementById('stage-status-pill').textContent = `Đang thử: ${m.token}`;
+          enqueueAnimatedMove(m);
+        });
+      });
+    }
+
+    /* =========================================================================
+       9. TAB SWITCHING & EVENT LISTENERS
+       ========================================================================= */
+    function switchTab(tab) {
+      activeTab = tab;
+      activeFilter = 'all';
+      searchQuery = '';
+      document.getElementById('search-input').value = '';
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const isAct = btn.dataset.tab === tab;
+        btn.className = isAct
+          ? 'nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors bg-amber-400 text-slate-950'
+          : 'nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors text-slate-300 hover:text-white';
+      });
+
+      const pLib = document.getElementById('panel-library');
+      const pNot = document.getElementById('panel-notation');
+      const pCus = document.getElementById('panel-custom');
+      pLib.classList.add('hidden');
+      pNot.classList.add('hidden');
+      pCus.classList.add('hidden');
+
+      if (tab === 'oll' || tab === 'pll') {
+        pLib.classList.remove('hidden');
+        pLib.classList.add('flex');
+        renderFilterPills();
+        const targetList = tab === 'oll' ? OLL_CASES : PLL_CASES;
+        if (!selectedCase || selectedCase.type !== tab) {
+          loadCase(tab === 'oll' ? OLL_CASES[3] : PLL_CASES[4], false); // Sune or T Perm
+        } else {
+          renderCaseGrid();
+        }
+      } else if (tab === 'notation') {
+        stopPlayback();
+        pNot.classList.remove('hidden');
+        pNot.classList.add('flex');
+        clearAnimations();
+        buildCubeMeshes();
+        applyOllMaskVisual(false);
+        document.getElementById('btn-oll-mask').classList.add('hidden');
+        document.getElementById('stage-badge').textContent = 'Thực hành ký hiệu';
+        document.getElementById('stage-badge').className = 'px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wider bg-emerald-400/20 text-emerald-300 border border-emerald-400/30';
+        document.getElementById('stage-title').textContent = 'Thử xoay trực tiếp trên khối 3D';
+        document.getElementById('stage-step-counter').textContent = 'Tự do';
+        document.getElementById('current-move-badge').textContent = '3D';
+        document.getElementById('current-move-desc').textContent = 'Bấm vào bất kỳ nút ký hiệu nào bên phải để xem mặt tương ứng xoay thế nào.';
+        document.getElementById('case-detail-card').classList.add('hidden');
+      } else if (tab === 'custom') {
+        pCus.classList.remove('hidden');
+        pCus.classList.add('flex');
+        document.getElementById('case-detail-card').classList.add('hidden');
+      }
+    }
+
+    // Wire up navigation tabs
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // Playback controls
+    document.getElementById('btn-play-pause').addEventListener('click', () => {
+      if (isPlaying) stopPlayback();
+      else startPlayback();
+    });
+    document.getElementById('btn-step-next').addEventListener('click', () => {
+      stopPlayback();
+      stepForward(false);
+    });
+    document.getElementById('btn-step-prev').addEventListener('click', stepBackward);
+    document.getElementById('btn-reset-case').addEventListener('click', () => {
+      stopPlayback();
+      rebuildCubeToStep(0);
+    });
+    document.getElementById('btn-loop').addEventListener('click', (e) => {
+      isLooping = !isLooping;
+      const btn = e.currentTarget;
+      if (isLooping) {
+        btn.classList.remove('bg-slate-800', 'text-slate-400', 'border-slate-700');
+        btn.classList.add('bg-amber-400/20', 'text-amber-300', 'border-amber-400/50');
+        showToast('Đã bật lặp lại tự động');
+      } else {
+        btn.classList.add('bg-slate-800', 'text-slate-400', 'border-slate-700');
+        btn.classList.remove('bg-amber-400/20', 'text-amber-300', 'border-amber-400/50');
+        showToast('Đã tắt lặp lại');
+      }
+    });
+
+    // Speed slider
+    document.getElementById('speed-slider').addEventListener('input', (e) => {
+      playbackSpeed = parseFloat(e.target.value);
+      document.getElementById('speed-label').textContent = `${playbackSpeed.toFixed(1)}x`;
+    });
+
+    // Camera buttons
+    document.getElementById('btn-cam-reset').addEventListener('click', () => {
+      camTarget = { ...DEFAULT_CAM };
+    });
+    document.getElementById('btn-cam-top').addEventListener('click', () => {
+      camTarget = { ...TOP_CAM };
+    });
+
+    // OLL Mask toggle
+    document.getElementById('btn-oll-mask').addEventListener('click', () => {
+      ollMaskEnabled = !ollMaskEnabled;
+      document.getElementById('btn-oll-mask').textContent = ollMaskEnabled ? 'Chế độ OLL: Bật' : 'Chế độ OLL: Tắt';
+      applyOllMaskVisual(selectedCase && selectedCase.type === 'oll' && ollMaskEnabled);
+    });
+
+    // Sound toggle
+    document.getElementById('btn-sound').addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById('icon-sound-on').classList.toggle('hidden', !soundEnabled);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', soundEnabled);
+      showToast(soundEnabled ? 'Đã bật âm thanh xoay' : 'Đã tắt âm thanh');
+    });
+
+    // Copy algorithm
+    document.getElementById('btn-copy-alg').addEventListener('click', () => {
+      const text = currentMoves.map(m => m.token).join(' ');
+      if (!text) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Đã sao chép công thức!')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    });
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Đã sao chép công thức!'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    // Mastered toggle buttons
+    document.querySelectorAll('.btn-mastered-toggle').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!selectedCase || selectedCase.type === 'custom') return;
+        if (masteredSet.has(selectedCase.id)) {
+          masteredSet.delete(selectedCase.id);
+          showToast(`Đã bỏ đánh dấu ${selectedCase.code}`);
+        } else {
+          masteredSet.add(selectedCase.id);
+          showToast(`Tuyệt vời! Đã đánh dấu thuộc ${selectedCase.code}`);
+        }
+        saveMastered();
+        renderCaseDetailCard();
+        renderCaseGrid();
+      });
+    });
+
+    // Search input
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      renderCaseGrid();
+    });
+
+    // Notation reset button
+    document.getElementById('btn-notation-reset').addEventListener('click', () => {
+      clearAnimations();
+      buildCubeMeshes();
+      applyOllMaskVisual(false);
+      document.getElementById('stage-status-pill').textContent = 'Đã reset khối';
+      showToast('Đã đưa khối về trạng thái giải sẵn');
+    });
+
+    // Custom algorithm controls
+    document.getElementById('btn-run-custom').addEventListener('click', () => {
+      const raw = document.getElementById('custom-alg-input').value.trim();
+      const parsed = parseAlg(raw);
+      if (parsed.length === 0) {
+        showToast('Không nhận diện được ký hiệu hợp lệ (VD: R U R\' U\')');
+        return;
+      }
+      const modeRadio = document.querySelector('input[name="custom-start"]:checked');
+      customStartMode = modeRadio ? modeRadio.value : 'inverse';
+      loadCase({
+        id: 'custom-alg',
+        code: 'Tự nhập',
+        name: `${parsed.length} nước xoay`,
+        type: 'custom',
+        alg: raw,
+        startMode: customStartMode
+      }, true);
+    });
+
+    document.querySelectorAll('.custom-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const alg = btn.dataset.preset;
+        document.getElementById('custom-alg-input').value = alg;
+        const modeRadio = document.querySelector('input[name="custom-start"]:checked');
+        customStartMode = modeRadio ? modeRadio.value : 'inverse';
+        loadCase({
+          id: 'custom-alg',
+          code: 'Tự nhập',
+          name: 'Cụm ngón tay mẫu',
+          type: 'custom',
+          alg,
+          startMode: customStartMode
+        }, true);
+      });
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (isPlaying) stopPlayback();
+        else startPlayback();
+      } else if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        stopPlayback();
+        stepForward(false);
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        stepBackward();
+      } else if (e.key === 'r' || e.key === 'R') {
+        stopPlayback();
+        rebuildCubeToStep(0);
+      }
+    });
+
+    /* =========================================================================
+       10. INITIALIZE APP
+       ========================================================================= */
+    saveMastered();
+    renderNotationPanel();
+    renderFilterPills();
+    loadCase(OLL_CASES[3], false); // Open directly on OLL 27 (Sune)
+  </script>
+</body>
+</html>
